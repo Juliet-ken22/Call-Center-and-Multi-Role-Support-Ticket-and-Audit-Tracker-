@@ -1,0 +1,32 @@
+@page "/tickets"
+@inject HttpClient Http
+
+<h3>Tickets</h3>
+
+@if (error is not null) { <p class="text-danger">@error</p> }
+else if (result is null) { <p>Loading...</p> }
+else if (result.Items.Count == 0) { <p>No tickets found.</p> }
+else
+{
+    <table class="table">
+        <tr><th>Id</th><th>Subject</th><th>Priority</th><th>Status</th><th>Overdue</th></tr>
+        @foreach (var t in result.Items)
+        {
+            <tr><td>@t.Id</td><td>@t.Subject</td><td>@t.Priority</td><td>@t.Status</td><td>@(t.IsOverdue ? "Yes" : "No")</td></tr>
+        }
+    </table>
+}
+
+@code {
+    private PageResult? result;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { result = await Http.GetFromJsonAsync<PageResult>("api/tickets"); }
+        catch (HttpRequestException) { error = "Could not load tickets. Please log in again."; }
+    }
+
+    private record TicketRow(int Id, string Subject, string Priority, string Status, bool IsOverdue);
+    private record PageResult(int Total, List<TicketRow> Items);
+}
