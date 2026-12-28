@@ -18,6 +18,13 @@ else
             @foreach (var a in agents) { <option value="@a.Id">@a.Email</option> }
         </select>
     }
+    @if (role != "Customer")
+{
+    <select class="form-select w-auto mb-3" value="" @onchange="EscalateAsync">
+        <option value="">Raise priority to...</option>
+        <option>Medium</option><option>High</option><option>Critical</option>
+    </select>
+}
 
     <h5>Status history</h5>
     @if (history.Count == 0) { <p>No changes yet.</p> }
@@ -49,6 +56,15 @@ else
 @code {
     [Parameter] public int Id { get; set; }
 
+    private async Task EscalateAsync(ChangeEventArgs e)
+{
+    var priority = e.Value?.ToString();
+    if (string.IsNullOrEmpty(priority)) return;
+
+    var response = await Http.PutAsJsonAsync($"api/tickets/{Id}/priority", new { priority });
+    message = response.IsSuccessStatusCode ? null : "Priority can only be raised, on a ticket you are allowed to change.";
+    await LoadAsync();
+}
     private Ticket? ticket;
     private List<History> history = [];
     private List<Note> notes = [];
