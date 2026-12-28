@@ -8,6 +8,14 @@ namespace SupportTracker.Infrastructure;
 
 public class AppDbContext : IdentityDbContext<IdentityUser>
 {
+    public DbSet<Interaction> Interactions => Set<Interaction>();
+
+protected override void OnModelCreating(ModelBuilder builder)
+{
+    base.OnModelCreating(builder);
+    // Every note must belong to a real ticket
+    builder.Entity<Interaction>().HasOne<Ticket>().WithMany().HasForeignKey(i => i.TicketId);
+}
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
 protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>

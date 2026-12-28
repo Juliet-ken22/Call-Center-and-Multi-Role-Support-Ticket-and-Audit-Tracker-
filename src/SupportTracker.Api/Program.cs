@@ -30,6 +30,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         ValidAudience = "SupportTracker",
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
     });
+    builder.Services.AddHostedService<SupportTracker.Api.SlaMonitorService>();
 var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
