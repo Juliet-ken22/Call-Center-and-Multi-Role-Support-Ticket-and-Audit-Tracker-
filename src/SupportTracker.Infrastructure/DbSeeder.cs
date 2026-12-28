@@ -51,6 +51,22 @@ public static class DbSeeder
                 Priority = TicketPriority.High,
                 DueAtUtc = DateTime.UtcNow.AddHours(4)
             });
+            var second = await users.FindByEmailAsync("customer2@test.local");
+db.Tickets.AddRange(
+    new Ticket
+    {
+        CustomerId = customer.Id, CustomerReference = "CUST-001",
+        Subject = "Charged twice", Description = "Two charges this month.",
+        Category = TicketCategory.Billing, Priority = TicketPriority.Medium,
+        DueAtUtc = DateTime.UtcNow.AddHours(8)
+    },
+    new Ticket
+    {
+        CustomerId = second!.Id, CustomerReference = "CUST-002",
+        Subject = "Opening hours", Description = "When is the office open?",
+        Category = TicketCategory.GeneralInquiry, Priority = TicketPriority.Low,
+        DueAtUtc = DateTime.UtcNow.AddHours(24)
+    });
             await db.SaveChangesAsync();
         }
     }
