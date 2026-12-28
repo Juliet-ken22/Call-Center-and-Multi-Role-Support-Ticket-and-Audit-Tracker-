@@ -1,0 +1,39 @@
+@page "/audit"
+@inject HttpClient Http
+
+<h3>Audit log</h3>
+
+@if (error is not null) { <p class="text-danger">@error</p> }
+else if (logs is null) { <p>Loading...</p> }
+else if (logs.Count == 0) { <p>No entries.</p> }
+else
+{
+    <div class="table-responsive">
+        <table class="table">
+            <tr><th>Time (UTC)</th><th>Ticket</th><th>Action</th><th>Role</th><th>Old</th><th>New</th></tr>
+            @foreach (var a in logs)
+            {
+                <tr><td>@a.TimestampUtc.ToString("g")</td><td>@a.EntityId</td><td>@a.Action</td><td>@a.Role</td><td>@a.OldValue</td><td>@a.NewValue</td></tr>
+            }
+        </table>
+    </div>
+}
+<button class="btn btn-secondary" disabled="@(pageNumber == 1)" @onclick="() => LoadAsync(pageNumber - 1)">Previous</button>
+<button class="btn btn-secondary" disabled="@(logs is null || logs.Count < 20)" @onclick="() => LoadAsync(pageNumber + 1)">Next</button>
+
+@code {
+    private List<Log>? logs;
+    private string? error;
+    private int pageNumber = 1;
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+
+    private async Task LoadAsync(int number)
+    {
+        pageNumber = number;
+        try { logs = await Http.GetFromJsonAsync<List<Log>>($"api/audit?page={number}"); }
+        catch (HttpRequestException) { error = "Only a logged-in admin can view this."; }
+    }
+
+    private record Log(DateTime TimestampUtc, int EntityId, string Action, string Role, string? OldValue, string? NewValue);
+}

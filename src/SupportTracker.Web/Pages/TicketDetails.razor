@@ -1,0 +1,105 @@
+@page "/tickets/{Id:int}"
+@inject HttpClient Http
+
+<a href="tickets">Back to tickets</a>
+<p class="text-danger">@message</p>
+
+@if (ticket is null) { <p>@(message is null ? "Loading..." : "")</p> }
+else
+{
+    <h3>#@ticket.Id @ticket.Subject</h3>
+    <p>@ticket.Description</p>
+    <p>@ticket.Category | @ticket.Priority | @ticket.Status | Due @ticket.DueAtUtc.ToString("g") UTC</p>
+
+    @if (role == "Admin")
+    {
+        <select class="form-select w-auto mb-3" @bind="agentId" @bind:after="AssignAsync">
+            <option value="">Assign to...</option>
+            @foreach (var a in agents) { <option value="@a.Id">@a.Email</option> }
+        </select>
+    }
+
+    <h5>Status history</h5>
+    @if (history.Count == 0) { <p>No changes yet.</p> }
+    <ul>
+        @foreach (var h in history) { <li>@h.OldValue to @h.NewValue, @h.TimestampUtc.ToString("g") UTC</li> }
+    </ul>
+
+    @if (role != "Customer")
+    {
+        <h5>Call notes</h5>
+        @if (notes.Count == 0) { <p>No notes to show.</p> }
+        <ul>
+            @foreach (var n in notes) { <li>@n.CreatedAtUtc.ToString("g") UTC, @n.Type: @n.Notes (@n.DurationMinutes min, @n.Outcome)</li> }
+        </ul>
+    }
+
+    @if (role == "Agent")
+    {
+        <select class="form-select mb-2" @bind="type">
+            <option>InboundCall</option><option>OutboundCallback</option><option>Email</option>
+        </select>
+        <textarea class="form-control mb-2" @bind="text" maxlength="2000" placeholder="Notes"></textarea>
+        <input class="form-control mb-2" type="number" min="0" max="600" @bind="duration" placeholder="Minutes" />
+        <input class="form-control mb-2" @bind="outcome" maxlength="200" placeholder="Outcome" />
+        <button class="btn btn-primary" @onclick="AddNoteAsync">Add note</button>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Ticket? ticket;
+    private List<History> history = [];
+    private List<Note> notes = [];
+    private List<Agent> agents = [];
+    private string? role, message, outcome;
+    private string agentId = "", type = "InboundCall", text = "";
+    private int? duration;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            role = (await Http.GetFromJsonAsync<Me>("api/auth/me"))!.Role;
+            ticket = await Http.GetFromJsonAsync<Ticket>($"api/tickets/{Id}");
+            history = (await Http.GetFromJsonAsync<List<History>>($"api/tickets/{Id}/history"))!;
+            agentId = ticket!.AssignedAgentId ?? "";
+            if (role == "Admin")
+                agents = (await Http.GetFromJsonAsync<List<Agent>>("api/users/agents"))!;
+            if (role == "Admin" || (role == "Agent" && ticket.AssignedAgentId is not null))
+                notes = (await Http.GetFromJsonAsync<List<Note>>($"api/tickets/{Id}/notes"))!;
+        }
+        catch (HttpRequestException) { message = "Could not load the ticket. Please log in again."; }
+    }
+
+    private async Task AssignAsync()
+    {
+        if (agentId == "") return;
+        var response = await Http.PutAsJsonAsync($"api/tickets/{Id}/assign", new { agentId });
+        message = response.IsSuccessStatusCode ? null : "Could not assign.";
+        await LoadAsync();
+    }
+
+    private async Task AddNoteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(text)) { message = "Notes are required."; return; }
+
+        var response = await Http.PostAsJsonAsync($"api/tickets/{Id}/notes",
+            new { type, notes = text, durationMinutes = duration, outcome });
+        if (!response.IsSuccessStatusCode) { message = "Could not add the note. Is the ticket yours?"; return; }
+
+        text = "";
+        message = null;
+        await LoadAsync();
+    }
+
+    private record Me(string Role);
+    private record Ticket(int Id, string Subject, string Description, string Category,
+        string Priority, string Status, DateTime DueAtUtc, string? AssignedAgentId);
+    private record History(string OldValue, string NewValue, DateTime TimestampUtc);
+    private record Note(string Type, string Notes, int? DurationMinutes, string? Outcome, DateTime CreatedAtUtc);
+    private record Agent(string Id, string Email);
+}

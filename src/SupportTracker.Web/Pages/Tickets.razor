@@ -3,6 +3,7 @@
 @inject HttpClient Http
 
 <h3>Tickets</h3>
+@if (role == "Admin") { <a href="audit">View audit log</a> }
 <p class="text-danger">@message</p>
 
 @if (role == "Customer")
@@ -49,7 +50,7 @@ else
             @foreach (var t in result.Items)
             {
                 <tr>
-                    <td>@t.Id</td><td>@t.Subject</td><td>@t.Priority</td><td>@t.Status</td><td>@(t.IsOverdue ? "Yes" : "No")</td>
+                    <td>@t.Id</td><td><a href="tickets/@t.Id">@t.Subject</a></td><td>@t.Priority</td><td>@t.Status</td><td>@(t.IsOverdue ? "Yes" : "No")</td>
                     <td>
                         @if (role == "Agent" && t.AssignedAgentId is null)
                         {
