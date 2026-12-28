@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using SupportTracker.Api.Controllers;
 using SupportTracker.Core;
 using SupportTracker.Infrastructure;
+using SupportTracker.Api.Services;
 
 namespace SupportTracker.Tests;
 
@@ -27,7 +28,7 @@ public class TicketPermissionTests
     {
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Role, role)], "test");
-        return new TicketsController(db)
+        return new TicketsController(new TicketService(db, null!))
         {
             ControllerContext = new ControllerContext
             {

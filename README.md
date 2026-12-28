@@ -37,7 +37,7 @@ Apply with `dotnet ef database update` (options as above). To roll back, add the
 
 ## Architecture
 - Core: entities and workflow rules. Infrastructure: EF Core. Api: controllers and SLA background service. Web: Blazor UI.
-- Controllers use the DbContext directly to keep the project small.
+- Ticket rules live in TicketService; controllers handle HTTP. Smaller read and note endpoints use the DbContext directly.
 - Roles are enforced on the server. Ticket changes and audit records are saved together.
 - A row version prevents conflicting ticket updates.
 
