@@ -37,6 +37,13 @@
         <option value="">All categories</option>
         <option>Billing</option><option>Technical</option><option>GeneralInquiry</option>
     </select>
+    @if (role == "Admin")
+{
+    <select class="form-select w-auto" @bind="agentId" @bind:after="FilterAsync">
+        <option value="">All agents</option>
+        @foreach (var a in agents) { <option value="@a.Id">@a.Email</option> }
+    </select>
+}
     <label><input type="checkbox" @bind="overdueOnly" @bind:after="FilterAsync" /> Overdue only</label>
 </div>
 
@@ -85,11 +92,17 @@ else
     private bool overdueOnly, busy;
     private int page = 1;
 
+    private string agentId = "";
+private List<Agent> agents = [];
+private record Agent(string Id, string Email);
+
     protected override async Task OnInitializedAsync()
     {
         try
         {
             role = (await Http.GetFromJsonAsync<Me>("api/auth/me"))!.Role;
+                if (role == "Admin")
+    agents = (await Http.GetFromJsonAsync<List<Agent>>("api/users/agents"))!;
             await LoadAsync();
         }
         catch (HttpRequestException) { message = "Could not load tickets. Please log in again."; }
@@ -102,6 +115,8 @@ else
         if (priority != "") url += $"&priority={priority}";
         if (category != "") url += $"&category={category}";
         if (overdueOnly) url += "&overdue=true";
+        if (agentId != "") url += $"&agentId={agentId}";
+
         result = await Http.GetFromJsonAsync<PageResult>(url);
     }
 
