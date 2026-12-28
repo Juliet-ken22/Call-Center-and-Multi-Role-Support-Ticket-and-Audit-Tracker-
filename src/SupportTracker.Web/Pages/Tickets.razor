@@ -1,32 +1,168 @@
 @page "/tickets"
+@using System.ComponentModel.DataAnnotations
 @inject HttpClient Http
 
 <h3>Tickets</h3>
+<p class="text-danger">@message</p>
 
-@if (error is not null) { <p class="text-danger">@error</p> }
-else if (result is null) { <p>Loading...</p> }
+@if (role == "Customer")
+{
+    <EditForm Model="model" OnValidSubmit="CreateAsync" class="mb-4">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <InputText class="form-control mb-2" @bind-Value="model.CustomerReference" placeholder="Phone or customer reference" />
+        <InputText class="form-control mb-2" @bind-Value="model.Subject" placeholder="Subject" />
+        <InputTextArea class="form-control mb-2" @bind-Value="model.Description" placeholder="Description" />
+        <InputSelect class="form-select mb-2" @bind-Value="model.Category">
+            <option>Billing</option><option>Technical</option><option>GeneralInquiry</option>
+        </InputSelect>
+        <InputSelect class="form-select mb-2" @bind-Value="model.Priority">
+            <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+        </InputSelect>
+        <button class="btn btn-primary" disabled="@busy">Create ticket</button>
+    </EditForm>
+}
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <select class="form-select w-auto" @bind="status" @bind:after="FilterAsync">
+        <option value="">All statuses</option>
+        <option>Open</option><option>InProgress</option><option>Escalated</option><option>Resolved</option><option>Closed</option>
+    </select>
+    <select class="form-select w-auto" @bind="priority" @bind:after="FilterAsync">
+        <option value="">All priorities</option>
+        <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+    </select>
+    <select class="form-select w-auto" @bind="category" @bind:after="FilterAsync">
+        <option value="">All categories</option>
+        <option>Billing</option><option>Technical</option><option>GeneralInquiry</option>
+    </select>
+    <label><input type="checkbox" @bind="overdueOnly" @bind:after="FilterAsync" /> Overdue only</label>
+</div>
+
+@if (result is null) { <p>@(message is null ? "Loading..." : "")</p> }
 else if (result.Items.Count == 0) { <p>No tickets found.</p> }
 else
 {
-    <table class="table">
-        <tr><th>Id</th><th>Subject</th><th>Priority</th><th>Status</th><th>Overdue</th></tr>
-        @foreach (var t in result.Items)
-        {
-            <tr><td>@t.Id</td><td>@t.Subject</td><td>@t.Priority</td><td>@t.Status</td><td>@(t.IsOverdue ? "Yes" : "No")</td></tr>
-        }
-    </table>
+    <div class="table-responsive">
+        <table class="table">
+            <tr><th>Id</th><th>Subject</th><th>Priority</th><th>Status</th><th>Overdue</th><th>Actions</th></tr>
+            @foreach (var t in result.Items)
+            {
+                <tr>
+                    <td>@t.Id</td><td>@t.Subject</td><td>@t.Priority</td><td>@t.Status</td><td>@(t.IsOverdue ? "Yes" : "No")</td>
+                    <td>
+                        @if (role == "Agent" && t.AssignedAgentId is null)
+                        {
+                            <button class="btn btn-sm btn-primary" disabled="@busy" @onclick="() => ClaimAsync(t.Id)">Claim</button>
+                        }
+                        else if (role == "Agent")
+                        {
+                            @foreach (var next in NextStatuses(t.Status))
+                            {
+                                <button class="btn btn-sm btn-outline-primary me-1" disabled="@busy" @onclick="() => ChangeStatusAsync(t.Id, next)">@next</button>
+                            }
+                        }
+                        else if (role == "Admin" && t.Status == "Closed")
+                        {
+                            <button class="btn btn-sm btn-warning" disabled="@busy" @onclick="() => ReopenAsync(t.Id)">Reopen</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </table>
+    </div>
+    <button class="btn btn-secondary" disabled="@(page == 1)" @onclick="() => GoAsync(page - 1)">Previous</button>
+    <span class="mx-2">Page</span>
+    <button class="btn btn-secondary" disabled="@(page * 10 >= result.Total)" @onclick="() => GoAsync(page + 1)">Next</button>
 }
 
 @code {
     private PageResult? result;
-    private string? error;
+    private CreateModel model = new();
+    private string? role, message;
+    private string status = "", priority = "", category = "";
+    private bool overdueOnly, busy;
+    private int page = 1;
 
     protected override async Task OnInitializedAsync()
     {
-        try { result = await Http.GetFromJsonAsync<PageResult>("api/tickets"); }
-        catch (HttpRequestException) { error = "Could not load tickets. Please log in again."; }
+        try
+        {
+            role = (await Http.GetFromJsonAsync<Me>("api/auth/me"))!.Role;
+            await LoadAsync();
+        }
+        catch (HttpRequestException) { message = "Could not load tickets. Please log in again."; }
     }
 
-    private record TicketRow(int Id, string Subject, string Priority, string Status, bool IsOverdue);
+    private async Task LoadAsync()
+    {
+        var url = $"api/tickets?page={page}";
+        if (status != "") url += $"&status={status}";
+        if (priority != "") url += $"&priority={priority}";
+        if (category != "") url += $"&category={category}";
+        if (overdueOnly) url += "&overdue=true";
+        result = await Http.GetFromJsonAsync<PageResult>(url);
+    }
+
+    private Task FilterAsync() => GoAsync(1);
+
+    private async Task GoAsync(int newPage)
+    {
+        page = newPage;
+        message = null;
+        try { await LoadAsync(); }
+        catch (HttpRequestException) { message = "Could not load tickets."; }
+    }
+
+    private async Task<bool> SendAsync(Func<Task<HttpResponseMessage>> call)
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            var response = await call();
+            if (!response.IsSuccessStatusCode)
+            {
+                message = $"Action failed ({(int)response.StatusCode}).";
+                return false;
+            }
+            await LoadAsync();
+            return true;
+        }
+        catch (HttpRequestException) { message = "Cannot reach the server."; return false; }
+        finally { busy = false; }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (await SendAsync(() => Http.PostAsJsonAsync("api/tickets", model))) model = new();
+    }
+
+    private Task ClaimAsync(int id) => SendAsync(() => Http.PostAsync($"api/tickets/{id}/claim", null));
+    private Task ReopenAsync(int id) => SendAsync(() => Http.PostAsync($"api/tickets/{id}/reopen", null));
+    private Task ChangeStatusAsync(int id, string next) =>
+        SendAsync(() => Http.PutAsJsonAsync($"api/tickets/{id}/status", new { status = next }));
+
+    // Only decides which buttons to show; the server still enforces the rules
+    private static string[] NextStatuses(string current) => current switch
+    {
+        "Open" => ["InProgress"],
+        "InProgress" => ["Escalated", "Resolved"],
+        "Escalated" => ["Resolved"],
+        "Resolved" => ["InProgress", "Closed"],
+        _ => []
+    };
+
+    private class CreateModel
+    {
+        [Required, StringLength(30)] public string CustomerReference { get; set; } = "";
+        [Required, StringLength(150)] public string Subject { get; set; } = "";
+        [Required, StringLength(2000)] public string Description { get; set; } = "";
+        public string Category { get; set; } = "GeneralInquiry";
+        public string Priority { get; set; } = "Medium";
+    }
+
+    private record Me(string Role);
+    private record TicketRow(int Id, string Subject, string Priority, string Status, bool IsOverdue, string? AssignedAgentId);
     private record PageResult(int Total, List<TicketRow> Items);
 }

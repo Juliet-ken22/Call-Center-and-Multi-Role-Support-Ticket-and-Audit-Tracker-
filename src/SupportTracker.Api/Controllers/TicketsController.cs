@@ -73,7 +73,7 @@ public class TicketsController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(
         TicketStatus? status, TicketPriority? priority, TicketCategory? category,
-        string? agentId, int page = 1, int pageSize = 10)
+        string? agentId, bool? overdue, int page = 1, int pageSize = 10)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -83,6 +83,7 @@ public class TicketsController(AppDbContext db) : ControllerBase
         if (priority is not null) query = query.Where(t => t.Priority == priority);
         if (category is not null) query = query.Where(t => t.Category == category);
         if (agentId is not null) query = query.Where(t => t.AssignedAgentId == agentId);
+        if (overdue is not null) query = query.Where(t => t.IsOverdue == overdue);
 
         var total = await query.CountAsync();
         var items = await query.OrderByDescending(t => t.CreatedAtUtc)
