@@ -14,4 +14,6 @@ public class Ticket
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime DueAtUtc { get; set; }
     public bool IsOverdue { get; set; }
+    [System.ComponentModel.DataAnnotations.Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }
