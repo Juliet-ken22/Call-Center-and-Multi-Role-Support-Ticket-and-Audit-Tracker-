@@ -35,6 +35,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     builder.Services.AddProblemDetails();
     builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.WithOrigins("http://localhost:5200").AllowAnyHeader().AllowAnyMethod()));
+    builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
 var app = builder.Build();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
