@@ -22,6 +22,8 @@
         </InputSelect>
         <button class="btn btn-primary" disabled="@busy">Create ticket</button>
     </EditForm>
+
+    <h5>My tickets</h5>
 }
 
 <div class="d-flex flex-wrap gap-2 mb-3">
@@ -38,12 +40,12 @@
         <option>Billing</option><option>Technical</option><option>GeneralInquiry</option>
     </select>
     @if (role == "Admin")
-{
-    <select class="form-select w-auto" @bind="agentId" @bind:after="FilterAsync">
-        <option value="">All agents</option>
-        @foreach (var a in agents) { <option value="@a.Id">@a.Email</option> }
-    </select>
-}
+    {
+        <select class="form-select w-auto" @bind="agentId" @bind:after="FilterAsync">
+            <option value="">All agents</option>
+            @foreach (var a in agents) { <option value="@a.Id">@a.Email</option> }
+        </select>
+    }
     <label><input type="checkbox" @bind="overdueOnly" @bind:after="FilterAsync" /> Overdue only</label>
 </div>
 
@@ -53,56 +55,59 @@ else
 {
     <div class="table-responsive">
         <table class="table">
-            <tr><th>Id</th><th>Subject</th><th>Priority</th><th>Status</th><th>Overdue</th><th>Actions</th></tr>
+            <tr>
+                <th>Id</th><th>Subject</th><th>Priority</th><th>Status</th><th>Overdue</th>
+                @if (role != "Customer") { <th>Actions</th> }
+            </tr>
             @foreach (var t in result.Items)
             {
                 <tr>
                     <td>@t.Id</td><td><a href="tickets/@t.Id">@t.Subject</a></td><td>@t.Priority</td><td>@t.Status</td><td>@(t.IsOverdue ? "Yes" : "No")</td>
-                    <td>
-                        @if (role == "Agent" && t.AssignedAgentId is null)
-                        {
-                            <button class="btn btn-sm btn-primary" disabled="@busy" @onclick="() => ClaimAsync(t.Id)">Claim</button>
-                        }
-                        else if (role == "Agent")
-                        {
-                            @foreach (var next in NextStatuses(t.Status))
+                    @if (role != "Customer")
+                    {
+                        <td>
+                            @if (role == "Agent" && t.AssignedAgentId is null)
                             {
-                                <button class="btn btn-sm btn-outline-primary me-1" disabled="@busy" @onclick="() => ChangeStatusAsync(t.Id, next)">@next</button>
+                                <button class="btn btn-sm btn-primary" disabled="@busy" @onclick="() => ClaimAsync(t.Id)">Claim</button>
                             }
-                        }
-                        else if (role == "Admin" && t.Status == "Closed")
-                        {
-                            <button class="btn btn-sm btn-warning" disabled="@busy" @onclick="() => ReopenAsync(t.Id)">Reopen</button>
-                        }
-                    </td>
+                            else if (role == "Agent")
+                            {
+                                @foreach (var next in NextStatuses(t.Status))
+                                {
+                                    <button class="btn btn-sm btn-outline-primary me-1" disabled="@busy" @onclick="() => ChangeStatusAsync(t.Id, next)">@next</button>
+                                }
+                            }
+                            else if (role == "Admin" && t.Status == "Closed")
+                            {
+                                <button class="btn btn-sm btn-warning" disabled="@busy" @onclick="() => ReopenAsync(t.Id)">Reopen</button>
+                            }
+                        </td>
+                    }
                 </tr>
             }
         </table>
     </div>
-    <button class="btn btn-secondary" disabled="@(page == 1)" @onclick="() => GoAsync(page - 1)">Previous</button>
-    <span class="mx-2">Page</span>
-    <button class="btn btn-secondary" disabled="@(page * 10 >= result.Total)" @onclick="() => GoAsync(page + 1)">Next</button>
+    <button class="btn btn-secondary" disabled="@(pageNumber == 1)" @onclick="() => GoAsync(pageNumber - 1)">Previous</button>
+    <span class="mx-2">Page @pageNumber</span>
+    <button class="btn btn-secondary" disabled="@(pageNumber * 10 >= result.Total)" @onclick="() => GoAsync(pageNumber + 1)">Next</button>
 }
 
 @code {
     private PageResult? result;
     private CreateModel model = new();
     private string? role, message;
-    private string status = "", priority = "", category = "";
+    private string status = "", priority = "", category = "", agentId = "";
+    private List<Agent> agents = [];
     private bool overdueOnly, busy;
-    private int page = 1;
-
-    private string agentId = "";
-private List<Agent> agents = [];
-private record Agent(string Id, string Email);
+    private int pageNumber = 1;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
             role = (await Http.GetFromJsonAsync<Me>("api/auth/me"))!.Role;
-                if (role == "Admin")
-    agents = (await Http.GetFromJsonAsync<List<Agent>>("api/users/agents"))!;
+            if (role == "Admin")
+                agents = (await Http.GetFromJsonAsync<List<Agent>>("api/users/agents"))!;
             await LoadAsync();
         }
         catch (HttpRequestException) { message = "Could not load tickets. Please log in again."; }
@@ -110,7 +115,7 @@ private record Agent(string Id, string Email);
 
     private async Task LoadAsync()
     {
-        var url = $"api/tickets?page={page}";
+        var url = $"api/tickets?page={pageNumber}";
         if (status != "") url += $"&status={status}";
         if (priority != "") url += $"&priority={priority}";
         if (category != "") url += $"&category={category}";
@@ -124,7 +129,7 @@ private record Agent(string Id, string Email);
 
     private async Task GoAsync(int newPage)
     {
-        page = newPage;
+        pageNumber = newPage;
         message = null;
         try { await LoadAsync(); }
         catch (HttpRequestException) { message = "Could not load tickets."; }
@@ -179,6 +184,7 @@ private record Agent(string Id, string Email);
     }
 
     private record Me(string Role);
+    private record Agent(string Id, string Email);
     private record TicketRow(int Id, string Subject, string Priority, string Status, bool IsOverdue, string? AssignedAgentId);
     private record PageResult(int Total, List<TicketRow> Items);
 }
