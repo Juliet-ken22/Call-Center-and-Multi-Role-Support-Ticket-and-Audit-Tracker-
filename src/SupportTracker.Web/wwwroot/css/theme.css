@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap');
+
+:root {
+    --navy: #14285a;
+    --blue: #1666b8;
+    --sky: #1ca7e0;
+    --maroon: #6b1f2a;
+    --ink: #1c2333;
+    --line: #d9e1ec;
+    --mist: #f4f7fb;
+}
+
+html, body { font-family: 'Source Sans 3', 'Segoe UI', sans-serif; background: var(--mist); color: var(--ink); }
+h3 { color: var(--navy); font-weight: 700; margin-bottom: 1rem; }
+h5 { color: var(--navy); font-weight: 600; margin-top: 1.5rem; }
+a { color: var(--blue); }
+
+/* Sidebar and header */
+.page .sidebar { background: var(--navy); }
+.page .sidebar .top-row { background: rgba(0, 0, 0, .2); border-bottom: 3px solid var(--sky); }
+.page .sidebar .nav-link { color: #dbe6f7; border-radius: 6px; text-align: left; text-decoration: none; width: 100%; }
+.page .sidebar .nav-link.active,
+.page .sidebar .nav-link:hover { background: var(--blue); color: #fff; }
+.page main > .top-row { display: none; }
+.page main article { padding-top: 1.5rem; padding-bottom: 2rem; }
+
+/* Forms and buttons */
+.form-control, .form-select { border-color: var(--line); border-radius: 6px; }
+.form-control:focus, .form-select:focus { border-color: var(--sky); box-shadow: 0 0 0 3px rgba(28, 167, 224, .25); }
+.btn { border-radius: 6px; font-weight: 600; }
+.btn-primary { background: var(--blue); border-color: var(--blue); }
+.btn-primary:hover { background: var(--navy); border-color: var(--navy); }
+.btn-outline-primary { color: var(--blue); border-color: var(--blue); }
+.btn-outline-primary:hover { background: var(--blue); border-color: var(--blue); }
+form.mb-4 { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; max-width: 40rem; }
+
+/* Tables */
+.table-responsive, article > .table { background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.table { margin-bottom: 0; vertical-align: middle; }
+.table th { background: #e8eef8; color: var(--navy); }
+.table th, .table td { padding: .75rem 1rem; }
+.table-responsive + button, .table-responsive ~ button { margin-top: 1rem; }
+
+/* Priority and overdue labels */
+.tag { display: inline-block; padding: .1rem .6rem; border-radius: 4px; font-weight: 600; background: #e8eef8; color: var(--navy); }
+.tag.High { background: #fff0d6; color: #7a4a00; }
+.tag.Critical, .tag.Yes { background: #f8e1e4; color: var(--maroon); }
+
+/* Login */
+.login { max-width: 24rem; margin: 3rem auto; background: #fff; border: 1px solid var(--line); border-top: 5px solid var(--maroon); border-radius: 10px; padding: 2rem; }
+.login .btn { width: 100%; }
+

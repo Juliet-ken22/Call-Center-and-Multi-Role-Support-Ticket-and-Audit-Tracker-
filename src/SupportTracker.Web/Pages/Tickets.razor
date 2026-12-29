@@ -62,7 +62,7 @@ else
             @foreach (var t in result.Items)
             {
                 <tr>
-                    <td>@t.Id</td><td><a href="tickets/@t.Id">@t.Subject</a></td><td>@t.Priority</td><td>@t.Status</td><td>@(t.IsOverdue ? "Yes" : "No")</td>
+                    <td>@t.Id</td><td><a href="tickets/@t.Id">@t.Subject</a></td><td><span class="tag @t.Priority">@t.Priority</span></td><td>@t.Status</td><td>@if (t.IsOverdue) { <span class="tag Yes">Yes</span> } else { <text>No</text> }</td>
                     @if (role != "Customer")
                     {
                         <td>
