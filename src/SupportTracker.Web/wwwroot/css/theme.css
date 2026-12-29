@@ -50,3 +50,17 @@ form.mb-4 { background: #fff; border: 1px solid var(--line); border-radius: 10px
 .login { max-width: 24rem; margin: 3rem auto; background: #fff; border: 1px solid var(--line); border-top: 5px solid var(--maroon); border-radius: 10px; padding: 2rem; }
 .login .btn { width: 100%; }
 
+/* Links without underlines */
+.page main a { color: var(--blue); text-decoration: none; font-weight: 600; }
+.page main a:hover { color: var(--navy); }
+.page main a:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+
+/* Navy navigation bar, replacing the template's purple */
+div.page div.sidebar { background-image: none; background-color: var(--navy); }
+div.page div.sidebar div.top-row { background-color: var(--navy); }
+
+/* Same background across the whole page */
+div.page, div.page main { background: var(--mist); }
+
+/* Make Low and Medium labels easier to see */
+.tag:not(.High):not(.Critical):not(.Yes) { background: #dce6f5; }
