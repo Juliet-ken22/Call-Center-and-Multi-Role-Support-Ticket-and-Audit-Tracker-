@@ -64,3 +64,19 @@ div.page, div.page main { background: var(--mist); }
 
 /* Make Low and Medium labels easier to see */
 .tag:not(.High):not(.Critical):not(.Yes) { background: #dce6f5; }
+
+/* Top bar with dropdown menu, on all screen sizes */
+div.page { flex-direction: column; }
+div.page div.sidebar { width: 100%; height: auto; position: relative; z-index: 20; }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1.25rem; border-bottom: 3px solid var(--sky); }
+.brand { color: #fff; font-size: 1.25rem; font-weight: 700; text-decoration: none; }
+.burger { background: none; border: 0; color: #fff; font-size: 1.5rem; }
+.backdrop { position: fixed; inset: 0; }
+.drop { position: absolute; top: 100%; right: 1rem; min-width: 11rem; padding: .4rem; background: rgba(20, 40, 90, .9); backdrop-filter: blur(6px); border-radius: 0 0 10px 10px; }
+.drop a, .drop button { display: block; width: 100%; padding: .55rem .8rem; background: none; border: 0; border-radius: 6px; color: #fff; text-align: left; text-decoration: none; }
+.drop a:hover, .drop button:hover { background: var(--blue); }
+
+/* Neater tables */
+.table td { white-space: nowrap; }
+.table tbody tr:hover > td { background: var(--mist); }
+.page main article { max-width: 70rem; width: 100%; margin: 0 auto; }

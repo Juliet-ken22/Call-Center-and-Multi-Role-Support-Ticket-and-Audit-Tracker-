@@ -1,23 +1,19 @@
 ﻿@inject NavigationManager Nav
 
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="tickets">Support Tracker</a>
-        <button title="Menu" class="navbar-toggler" @onclick="() => collapsed = !collapsed">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-    </div>
-</div>
+<header class="bar">
+    <a class="brand" href="tickets">Support Tracker</a>
+    <button class="burger" title="Menu" aria-expanded="@open" @onclick="() => open = !open">☰</button>
 
-<div class="@(collapsed ? "collapse" : "") nav-scrollable">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3"><NavLink class="nav-link" href="tickets">Tickets</NavLink></div>
-        <div class="nav-item px-3">
-            <button class="nav-link btn btn-link" @onclick='() => Nav.NavigateTo("", forceLoad: true)'>Log out</button>
-        </div>
-    </nav>
-</div>
+    @if (open)
+    {
+        <div class="backdrop" @onclick="() => open = false"></div>
+        <nav class="drop">
+            <a href="tickets" @onclick="() => open = false">Tickets</a>
+            <button @onclick='() => Nav.NavigateTo("", forceLoad: true)'>Log out</button>
+        </nav>
+    }
+</header>
 
 @code {
-    private bool collapsed = true;
+    private bool open;
 }

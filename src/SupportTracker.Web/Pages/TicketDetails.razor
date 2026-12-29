@@ -9,7 +9,12 @@ else
 {
     <h3>#@ticket.Id @ticket.Subject</h3>
     <p>@ticket.Description</p>
-    <p>@ticket.Category | @ticket.Priority | @ticket.Status | Due @ticket.DueAtUtc.ToString("g") UTC</p>
+    <p class="d-flex flex-wrap gap-2">
+        <span class="tag">@ticket.Category</span>
+        <span class="tag @ticket.Priority">@ticket.Priority priority</span>
+        <span class="tag">@ticket.Status</span>
+        <span class="tag">Due @ticket.DueAtUtc.ToString("d MMM, HH:mm") UTC</span>
+    </p>
 
     @if (role == "Admin")
     {
@@ -19,12 +24,12 @@ else
         </select>
     }
     @if (role != "Customer")
-{
-    <select class="form-select w-auto mb-3" value="" @onchange="EscalateAsync">
-        <option value="">Raise priority to...</option>
-        <option>Medium</option><option>High</option><option>Critical</option>
-    </select>
-}
+    {
+        <select class="form-select w-auto mb-3" value="" @onchange="EscalateAsync">
+            <option value="">Raise priority to...</option>
+            <option>Medium</option><option>High</option><option>Critical</option>
+        </select>
+    }
 
     <h5>Status history</h5>
     @if (history.Count == 0) { <p>No changes yet.</p> }
@@ -49,22 +54,13 @@ else
         <textarea class="form-control mb-2" @bind="text" maxlength="2000" placeholder="Notes"></textarea>
         <input class="form-control mb-2" type="number" min="0" max="600" @bind="duration" placeholder="Minutes" />
         <input class="form-control mb-2" @bind="outcome" maxlength="200" placeholder="Outcome" />
-        <button class="btn btn-primary" @onclick="AddNoteAsync">Add note</button>
+        <button class="btn btn-primary" disabled="@busy" @onclick="AddNoteAsync">Add note</button>
     }
 }
 
 @code {
     [Parameter] public int Id { get; set; }
 
-    private async Task EscalateAsync(ChangeEventArgs e)
-{
-    var priority = e.Value?.ToString();
-    if (string.IsNullOrEmpty(priority)) return;
-
-    var response = await Http.PutAsJsonAsync($"api/tickets/{Id}/priority", new { priority });
-    message = response.IsSuccessStatusCode ? null : "Priority can only be raised, on a ticket you are allowed to change.";
-    await LoadAsync();
-}
     private Ticket? ticket;
     private List<History> history = [];
     private List<Note> notes = [];
@@ -72,6 +68,7 @@ else
     private string? role, message, outcome;
     private string agentId = "", type = "InboundCall", text = "";
     private int? duration;
+    private bool busy;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -91,25 +88,44 @@ else
         catch (HttpRequestException) { message = "Could not load the ticket. Please log in again."; }
     }
 
+    // Every change goes through here, so errors are handled in one place
+    private async Task<bool> SendAsync(Func<Task<HttpResponseMessage>> call, string failure)
+    {
+        busy = true;
+        try
+        {
+            var response = await call();
+            message = response.IsSuccessStatusCode ? null : failure;
+            await LoadAsync();
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException) { message = "Cannot reach the server."; return false; }
+        finally { busy = false; }
+    }
+
     private async Task AssignAsync()
     {
-        if (agentId == "") return;
-        var response = await Http.PutAsJsonAsync($"api/tickets/{Id}/assign", new { agentId });
-        message = response.IsSuccessStatusCode ? null : "Could not assign.";
-        await LoadAsync();
+        if (agentId != "")
+            await SendAsync(() => Http.PutAsJsonAsync($"api/tickets/{Id}/assign", new { agentId }),
+                "Could not assign the ticket.");
     }
 
     private async Task AddNoteAsync()
     {
         if (string.IsNullOrWhiteSpace(text)) { message = "Notes are required."; return; }
 
-        var response = await Http.PostAsJsonAsync($"api/tickets/{Id}/notes",
-            new { type, notes = text, durationMinutes = duration, outcome });
-        if (!response.IsSuccessStatusCode) { message = "Could not add the note. Is the ticket yours?"; return; }
+        var added = await SendAsync(() => Http.PostAsJsonAsync($"api/tickets/{Id}/notes",
+            new { type, notes = text, durationMinutes = duration, outcome }),
+            "Could not add the note. Is the ticket yours?");
+        if (added) text = "";
+    }
 
-        text = "";
-        message = null;
-        await LoadAsync();
+    private async Task EscalateAsync(ChangeEventArgs e)
+    {
+        var priority = e.Value?.ToString();
+        if (!string.IsNullOrEmpty(priority))
+            await SendAsync(() => Http.PutAsJsonAsync($"api/tickets/{Id}/priority", new { priority }),
+                "Priority can only be raised, on a ticket you are allowed to change.");
     }
 
     private record Me(string Role);

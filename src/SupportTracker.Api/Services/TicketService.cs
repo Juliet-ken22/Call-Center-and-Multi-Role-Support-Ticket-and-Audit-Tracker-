@@ -67,8 +67,13 @@ public class TicketService(AppDbContext db, UserManager<IdentityUser> users)
             Priority = priority,
             DueAtUtc = DateTime.UtcNow.AddHours(SlaHours(priority))
         };
+
+        // The ticket and its "Created" audit record are saved together
+        using var transaction = await db.Database.BeginTransactionAsync();
         db.Tickets.Add(ticket);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(); // gives the ticket its Id
+        await SaveWithAuditAsync(actor, ticket, "Created", null, ticket.Status.ToString());
+        await transaction.CommitAsync();
         return ticket;
     }
 
